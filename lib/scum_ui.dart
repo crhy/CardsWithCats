@@ -56,6 +56,10 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
   // How many seats had already gone out the last time the cats reacted.
   int _finishesReactedTo = 0;
   bool showEndOfRoundDialog = false;
+  // The stuck players' rest-cards thrown down at their seats when the round
+  // ends (issue #23), keyed by player index. Display only — it never plays,
+  // passes or finishes anything.
+  Map<int, List<PlayingCard>> _stuckHandReveal = {};
   Timer? _endOfRoundHold;
   late StreamSubscription matchUpdateSubscription;
   bool processingAi = false;
@@ -114,6 +118,7 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
     _finishesReactedTo = 0;
     _endOfRoundHold?.cancel();
     showEndOfRoundDialog = false;
+    _stuckHandReveal = {};
     _prepareRoundIfNeeded();
     widget.saveMatchFn(match);
     _scheduleAiIfNeeded();
@@ -371,12 +376,33 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
   void _holdRoundEndForReactions() {
     _endOfRoundHold?.cancel();
     showEndOfRoundDialog = false;
+    // Throw the rest-hands down on the same hold, so the human can see how
+    // each player got stuck before the summary covers the table (issue #23).
+    revealStuckHands();
     _endOfRoundHold = Timer(roundEndReactionDelay, () {
       if (!mounted) return;
       setState(() {
         showEndOfRoundDialog = true;
         playerMoods.clear();
       });
+    });
+  }
+
+  /// Throws down every hand still in play when the round ends, at its seat,
+  /// reusing the existing end-of-round hold as the pause (like the Ace/
+  /// last-trick hold). Display only (issue #23): the cards are shown, never
+  /// played, and scoring is untouched.
+  void revealStuckHands() {
+    final hands = match.currentRound.remainingHands();
+    final seats = [
+      for (final p in match.currentRound.finishOrder())
+        if (!match.currentRound.players[p].isOut) p
+    ];
+    setState(() {
+      _stuckHandReveal = {
+        for (int i = 0; i < hands.length; i++)
+          seats[i]: _rankSortHand(hands[i]),
+      };
     });
   }
 
@@ -498,6 +524,52 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
     final pileBottom = _trickPlayCenter(layout, 0).dy + _playCardHeight(layout) / 2;
     final handTop = ds.height * 0.69;
     return (pileBottom + handTop) / 2 - 22;
+  }
+
+  /// Seat center for a throw-down rest-hand: the trick pile's center nudged
+  /// toward the middle of the table so the revealed cards do not sit on top
+  /// of the trick that ended the round.
+  Offset _revealCenter(final Layout layout, final int player) {
+    final shift = _playCardHeight(layout) * 0.75;
+    final center = _trickPlayCenter(layout, player);
+    switch (player) {
+      case 2:
+        return center + Offset(0, shift);
+      case 0:
+        return center + Offset(0, -shift);
+      case 1:
+        return center + Offset(shift, 0);
+      default:
+        return center + Offset(-shift, 0);
+    }
+  }
+
+  /// The stuck players' rest-cards, thrown down best-to-worst (aces on the
+  /// left, per issue #1) at their seats for the round-end hold (issue #23).
+  Widget _revealedStuckHands(final Layout layout) {
+    if (_stuckHandReveal.isEmpty) return const SizedBox.shrink();
+    final widgets = <Widget>[];
+    final playHeight = _playCardHeight(layout);
+    final playWidth = playHeight * defaultCardAspectRatio;
+    for (final entry in _stuckHandReveal.entries) {
+      final center = _revealCenter(layout, entry.key);
+      final fanStep = playWidth * 0.28;
+      final totalWidth = playWidth + (entry.value.length - 1) * fanStep;
+      final startX = center.dx - totalWidth / 2;
+      for (int i = 0; i < entry.value.length; i++) {
+        widgets.add(PositionedCard(
+          key: ValueKey("scum-reveal-${entry.key}-$i-${entry.value[i]}"),
+          rect: Rect.fromLTWH(
+              startX + i * fanStep,
+              center.dy - playHeight / 2,
+              playWidth,
+              playHeight),
+          card: entry.value[i],
+          animateIn: true,
+        ));
+      }
+    }
+    return Stack(children: widgets);
   }
 
   Widget _trickPlays(final Layout layout) {
@@ -626,6 +698,7 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
 
     return Stack(children: <Widget>[
       _trickPlays(layout),
+      _revealedStuckHands(layout),
       // The hand remains above table effects as a final input-safety net.
       _playerCards(layout),
       _statusBadges(layout),
