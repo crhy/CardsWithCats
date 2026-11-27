@@ -823,12 +823,13 @@ class EndOfRoundDialog extends StatelessWidget {
                           row("Round points", [
                             for (int p = 0; p < round.numberOfPlayers; p++) roundPoints[p]
                           ]),
-                          // match.scores is only folded forward by finishRound(),
-                          // which runs when Continue is pressed — so the running
-                          // total has to add this round's points itself.
+                          // The round's own points are added only while the
+                          // round has not been folded into match.scores; the
+                          // post-Continue match-over dialog has already folded
+                          // them, so adding them again would double-count.
                           row("Total score", [
                             for (int p = 0; p < round.numberOfPlayers; p++)
-                              match.scores[p] + roundPoints[p]
+                              match.isMatchOver() ? match.scores[p] : match.scores[p] + roundPoints[p]
                           ], bold: true),
                         ],
                       )),
