@@ -15,9 +15,15 @@ const dialogBackgroundColor = Color(0xF5F4F1E9);
 const scoreDialogBackgroundColor = Color(0xFFF4F1E9);
 const aiDelayMillis = 650;
 
+/// How long a mid-trick bot play of an ace stays on the table so the human can
+/// see it (issue #22); a normal play waits only aiDelayMillis.
+const aceRevealDelayMillis = 1500;
+
 /// How long the finished table stays uncovered so the cats' reactions to the
 /// final standings can be seen before the score dialog appears.
 const roundEndReactionDelay = Duration(milliseconds: 1600);
+
+bool containsAce(List<PlayingCard> cards) => cards.any((c) => c.rank == Rank.ace);
 
 Widget _paddingAll(final double paddingPx, final Widget child) {
   return Padding(padding: EdgeInsets.all(paddingPx), child: child);
@@ -215,6 +221,7 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
           continue;
         }
       }
+      List<PlayingCard> played = const [];
       setState(() {
         try {
           if (playerIndex == 0) {
@@ -234,7 +241,8 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
             if (cards.isEmpty) {
               round.pass();
             } else {
-              round.playCards(List.of(cards));
+              played = List.of(cards);
+              round.playCards(played);
             }
           }
         } catch (e) {
@@ -254,7 +262,7 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
       widget.saveMatchFn(match);
       // Progress happened: push the stall deadline out again.
       _armStallWatchdog();
-      await Future.delayed(const Duration(milliseconds: aiDelayMillis));
+      await Future.delayed(Duration(milliseconds: containsAce(played) ? aceRevealDelayMillis : aiDelayMillis));
     }
     if (mounted) {
       setState(() {
