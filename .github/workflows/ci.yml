@@ -83,7 +83,7 @@ jobs:
       # 'flathub'"; add the remote (user scope, matching the --user builder)
       # and install the SDK the same way.
       - run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-      - run: flatpak install -y --user --noninteractive flathub org.freedesktop.Sdk//25.08
+      - run: flatpak install -y --user --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
       - run: flatpak-builder --user --disable-rofiles-fuse --build-only flatpak-builder-cache flatpak/io.github.crhy.CardsWithCats.yml
       - uses: actions/upload-artifact@v4
         with:
