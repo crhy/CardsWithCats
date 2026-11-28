@@ -151,3 +151,26 @@ jobs:
           name: cards-with-cats-windows-debug
           path: build/windows/x64/runner/Debug
           if-no-files-found: error
+
+  macos:
+    name: macOS app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # macOS, like iOS and Windows, can only be built on its own runner: the
+      # toolchain is the macOS runner's Xcode, so this build cannot be verified
+      # offline on this Linux machine. macos/Runner.xcodeproj signs its Debug
+      # config ad-hoc (CODE_SIGN_IDENTITY = "-") so the build needs no identity,
+      # and with no signing identity the --debug app is uploaded unsigned and zipped.
+      - run: flutter build macos --debug
+      - run: ditto -c -k --keepParent build/macos/build/Debug/Runner.app Runner.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-macos-debug
+          path: Runner.app.zip
+          if-no-files-found: error
