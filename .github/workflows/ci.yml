@@ -28,6 +28,13 @@ jobs:
       # self-test needs only coreutils + grep/find, so it joins the checksum
       # guard in the ubuntu analyze/test job rather than waiting for a run.
       - run: bash scripts/test-build-flatpak.sh
+      # Guard the standalone Linux-in-SDK build script on every push: no run:
+      # step invokes it, so nothing else keeps its SDK_VERSION default in sync
+      # with the org.freedesktop.Sdk pin the flatpak jobs install, or its
+      # bundle path in sync with the linux jobs' artifact layout. The offline
+      # self-test needs only coreutils + grep/find, so it joins the checksum
+      # and flatpak guards in the ubuntu analyze/test job.
+      - run: bash scripts/test-build-linux-in-sdk.sh
 
   android:
     name: Android APK (ubuntu)
