@@ -22,6 +22,12 @@ jobs:
       # push: its offline self-test needs only coreutils + find, so it lives in
       # the ubuntu analyze/test job rather than waiting for a v* tag publish.
       - run: bash scripts/test-sha256sums.sh
+      # Guard the flatpak packaging inputs (app id + desktop/metainfo/png
+      # assets) on every push: scripts/build-flatpak.sh and the manifest must
+      # agree or the bundle only breaks when someone builds it. The offline
+      # self-test needs only coreutils + grep/find, so it joins the checksum
+      # guard in the ubuntu analyze/test job rather than waiting for a run.
+      - run: bash scripts/test-build-flatpak.sh
 
   android:
     name: Android APK (ubuntu)
