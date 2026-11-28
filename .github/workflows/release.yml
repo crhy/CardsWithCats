@@ -181,6 +181,10 @@ jobs:
       # anyone can verify a download is intact; becomes one of the files: asset.
       - name: Write SHA256SUMS manifest
         run: bash scripts/sha256sums.sh dist > dist/SHA256SUMS
+      # Verify the manifest is self-consistent before publishing: a corrupted
+      # or missing artifact makes `sha256sum -c` fail and stops the release.
+      - name: Verify SHA256SUMS manifest
+        run: (cd dist && sha256sum -c SHA256SUMS)
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/**
