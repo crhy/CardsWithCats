@@ -84,11 +84,14 @@ jobs:
       # and install the SDK the same way.
       - run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - run: flatpak install -y --user --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
-      - run: flatpak-builder --user --disable-rofiles-fuse --build-only flatpak-builder-cache flatpak/io.github.crhy.CardsWithCats.yml
+      # Build, export to a local repo and bundle: the uploaded artifact is an installable .flatpak
+      # (uploading the raw build dir failed on root-owned paths such as var/run/chrony).
+      - run: flatpak-builder --user --disable-rofiles-fuse --force-clean --repo=flatpak-repo flatpak-build flatpak/io.github.crhy.CardsWithCats.yml
+      - run: flatpak build-bundle flatpak-repo CardsWithCats.flatpak io.github.crhy.CardsWithCats
       - uses: actions/upload-artifact@v4
         with:
-          name: cards-with-cats-flatpak-build
-          path: flatpak-builder-cache
+          name: cards-with-cats-flatpak
+          path: CardsWithCats.flatpak
           if-no-files-found: error
 
   web:
