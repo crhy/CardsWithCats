@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, 'strata/**']
+  workflow_dispatch:
+
+jobs:
+  flutter:
+    name: Analyze and test (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+  android:
+    name: Android APK (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-debug-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # iOS can only be built on macOS; Xcode lives on GitHub's macOS
+      # runners. No signing identity, so the app is unsigned and zipped.
+      - run: flutter build ios --release --no-codesign
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-runner-app
+          path: Runner.app.zip
+          if-no-files-found: error
