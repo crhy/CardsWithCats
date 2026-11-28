@@ -78,8 +78,12 @@ jobs:
       - run: sudo apt-get install -y flatpak-builder appstream
       - run: appstreamcli validate --strict flatpak/io.github.crhy.CardsWithCats.metainfo.xml
       # --build-only runs the module build in the sandbox, which needs the
-      # 25.08 runtime/SDK; the ubuntu runners ship flatpak + Flathub.
-      - run: flatpak install -y --noninteractive flathub org.freedesktop.Sdk//25.08
+      # 25.08 runtime/SDK. The ubuntu runners ship flatpak but NOT a Flathub
+      # remote, so the SDK install fails with "No remote refs found for
+      # 'flathub'"; add the remote (user scope, matching the --user builder)
+      # and install the SDK the same way.
+      - run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: flatpak install -y --user --noninteractive flathub org.freedesktop.Sdk//25.08
       - run: flatpak-builder --user --disable-rofiles-fuse --build-only flatpak-builder-cache flatpak/io.github.crhy.CardsWithCats.yml
       - uses: actions/upload-artifact@v4
         with:
