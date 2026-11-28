@@ -58,6 +58,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev liblzma-dev
       - run: flutter pub get
       - run: flutter build linux --debug
+      # Guard the flatpak packaging inputs (app id + desktop/metainfo/png
+      # assets) at release time too: scripts/build-flatpak.sh and the manifest
+      # must agree or the bundle this job ships only breaks when it is built.
+      # Reuses f290's offline self-test, which needs only coreutils + grep/find,
+      # so it stays on the ubuntu runner and fails fast before staging the
+      # prebuilt dir.
+      - run: bash scripts/test-build-flatpak.sh
       - name: Stage flatpak prebuilt dir
         run: |
           mkdir -p flatpak/prebuilt
