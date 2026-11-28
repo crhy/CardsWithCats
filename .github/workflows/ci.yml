@@ -18,6 +18,10 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # Guard the release checksum helper (scripts/sha256sums.sh) on every
+      # push: its offline self-test needs only coreutils + find, so it lives in
+      # the ubuntu analyze/test job rather than waiting for a v* tag publish.
+      - run: bash scripts/test-sha256sums.sh
 
   android:
     name: Android APK (ubuntu)
@@ -77,7 +81,7 @@ jobs:
           cp flatpak/io.github.crhy.CardsWithCats.desktop flatpak/io.github.crhy.CardsWithCats.metainfo.xml flatpak/io.github.crhy.CardsWithCats.png flatpak/prebuilt/
       - run: sudo apt-get install -y flatpak-builder appstream
       - run: appstreamcli validate --strict flatpak/io.github.crhy.CardsWithCats.metainfo.xml
-      # --build-only runs the module build in the sandbox, which needs the
+      # flatpak-builder runs the module build in the sandbox, which needs the
       # 25.08 runtime/SDK. The ubuntu runners ship flatpak but NOT a Flathub
       # remote, so the SDK install fails with "No remote refs found for
       # 'flathub'"; add the remote (user scope, matching the --user builder)
