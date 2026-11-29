@@ -52,6 +52,15 @@ jobs:
       # and SDK guards in the ubuntu analyze/test job.
       - run: python3 -m pip install --break-system-packages pillow
       - run: bash scripts/test-make-transparent-cards.sh
+      # Guard the app version across its three hand-written sources on every
+      # push: pubspec.yaml's `version: BASE+BUILD`, the newest <release> in the
+      # flatpak metainfo (what an installed Flatpak reports; appstreamcli
+      # validate never compares versions) and the top CHANGELOG heading GitHub
+      # Pages shows users. A release bump that forgets one of them ships the
+      # wrong version story and no build step notices. The offline self-test
+      # needs only bash + coreutils + grep/sed, so it joins the checksum,
+      # flatpak, SDK and card-asset guards in the ubuntu analyze/test job.
+      - run: bash scripts/test-release-versioning.sh
 
   android:
     name: Android APK (ubuntu)
