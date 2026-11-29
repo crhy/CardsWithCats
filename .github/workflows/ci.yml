@@ -35,6 +35,15 @@ jobs:
       # self-test needs only coreutils + grep/find, so it joins the checksum
       # and flatpak guards in the ubuntu analyze/test job.
       - run: bash scripts/test-build-linux-in-sdk.sh
+      # Guard the card-asset generator (scripts/make_transparent_cards.py) on
+      # every push: no run: step invokes it, so nothing keeps its documented
+      # colour/alpha contract (white cards fully transparent, black cards
+      # unchanged) honest; a regression would only show up when a human
+      # notices the rebuilt cards look wrong. The offline self-test needs
+      # python3 + PIL only, so install pillow and join the checksum, flatpak
+      # and SDK guards in the ubuntu analyze/test job.
+      - run: python3 -m pip install pillow
+      - run: bash scripts/test-make-transparent-cards.sh
 
   android:
     name: Android APK (ubuntu)
