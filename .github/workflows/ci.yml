@@ -42,7 +42,7 @@ jobs:
       # notices the rebuilt cards look wrong. The offline self-test needs
       # python3 + PIL only, so install pillow and join the checksum, flatpak
       # and SDK guards in the ubuntu analyze/test job.
-      - run: python3 -m pip install pillow
+      - run: python3 -m pip install --break-system-packages pillow
       - run: bash scripts/test-make-transparent-cards.sh
 
   android:

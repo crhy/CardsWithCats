@@ -7,7 +7,9 @@
 # in ZERO workflow run: step, so nothing catches a silent rewrite of its alpha
 # math; the rebuilt cards would only look wrong to a human. This test asserts
 # the documented equations are still there, that the converter stays out of
-# both workflows' run: steps, and then runs the python contract test
+# both workflows' run: steps, that ci.yml's pillow install for this guard is
+# runner-safe (PEP 668: --break-system-packages), and then runs the python
+# contract test
 # (test-make-transparent-cards.py: PIL only, scratch under build/). It
 # tampers copies under build/ and asserts each drift is detected. No network,
 # no Flutter: bash + coreutils + grep/python with PIL, runs as a normal user
@@ -126,7 +128,17 @@ if check_converter "$work/pkg" 2>/dev/null; then
   exit 1
 fi
 
-# (d) the python contract test: white -> alpha 0, black unchanged, the worked
+# (d) the pillow install feeding this guard in ci.yml must be runner-safe:
+# GitHub's ubuntu-latest system Python is externally managed (PEP 668), so a
+# bare `python3 -m pip install pillow` aborts with externally-managed-environment
+# and the guard step below is silently skipped on the runner. Assert the pillow
+# install step carries the documented --break-system-packages escape.
+if ! grep -E '^[[:space:]]*- run:[[:space:]]*python3 -m pip install' "$repo/.github/workflows/ci.yml" | grep -qF -- '--break-system-packages'; then
+  echo "FAIL: the pillow install step in .github/workflows/ci.yml does not pass --break-system-packages; on an externally-managed (PEP 668) runner the install aborts and this guard never runs" >&2
+  exit 1
+fi
+
+# (e) the python contract test: white -> alpha 0, black unchanged, the worked
 # example, asserted against the shipped converter's real webp output.
 if ! python3 "$here/test-make-transparent-cards.py"; then
   echo "FAIL: python3 scripts/test-make-transparent-cards.py exited non-zero" >&2
