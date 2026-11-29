@@ -22,6 +22,14 @@ jobs:
       # push: its offline self-test needs only coreutils + find, so it lives in
       # the ubuntu analyze/test job rather than waiting for a v* tag publish.
       - run: bash scripts/test-sha256sums.sh
+      # Guard the checksum WORKFLOW wiring on every push: release.yml writes
+      # and verifies the published SHA256SUMS, but a regression there (the
+      # self-test guard step missing or moved after the manifest step, an
+      # artifact step losing if-no-files-found, a job dropped from the release
+      # job's needs:) ships a corrupt or incomplete manifest and only the
+      # release-checksum tasks notice. The offline self-test needs only
+      # bash + coreutils + grep, so it joins the checksum guard right after it.
+      - run: bash scripts/test-release-checksum-wiring.sh
       # Guard the flatpak packaging inputs (app id + desktop/metainfo/png
       # assets) on every push: scripts/build-flatpak.sh and the manifest must
       # agree or the bundle only breaks when someone builds it. The offline

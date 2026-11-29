@@ -184,6 +184,13 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+      # Prove the checksum helper before it publishes: the helper's own offline
+      # self-test only ran in ci.yml on push, but this release job is the one
+      # that actually writes and verifies the published SHA256SUMS. Run the
+      # guard here too, immediately before the manifest step, so a regression
+      # in scripts/sha256sums.sh fails the release instead of shipping a
+      # corrupt or incomplete manifest to the GitHub Release.
+      - run: bash scripts/test-sha256sums.sh
       # Publish a SHA256SUMS manifest with the (unsigned/debug) artifacts so
       # anyone can verify a download is intact; becomes one of the files: asset.
       - name: Write SHA256SUMS manifest
