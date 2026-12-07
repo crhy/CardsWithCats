@@ -1,0 +1,204 @@
+name: Release
+
+# Artifacts are unsigned/debug because this repo has no signing identity, exactly like the ci.yml artifacts.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android-debug-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+
+  linux:
+    name: Linux bundle (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # flutter build linux needs the GTK toolchain; the ubuntu runner has
+      # clang/cmake/ninja but not the GTK dev headers.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev liblzma-dev
+      - run: flutter pub get
+      - run: flutter build linux --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-debug
+          path: build/linux/x64/debug/bundle
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak manifest (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # The manifest packs a "prebuilt" dir next to it (type: dir source), so
+      # build the Linux bundle first and stage it with the desktop/png/metainfo.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev liblzma-dev
+      - run: flutter pub get
+      - run: flutter build linux --debug
+      # Guard the flatpak packaging inputs (app id + desktop/metainfo/png
+      # assets) at release time too: scripts/build-flatpak.sh and the manifest
+      # must agree or the bundle this job ships only breaks when it is built.
+      # Reuses f290's offline self-test, which needs only coreutils + grep/find,
+      # so it stays on the ubuntu runner and fails fast before staging the
+      # prebuilt dir.
+      - run: bash scripts/test-build-flatpak.sh
+      - name: Stage flatpak prebuilt dir
+        run: |
+          mkdir -p flatpak/prebuilt
+          cp -a build/linux/x64/debug/bundle/. flatpak/prebuilt/
+          cp flatpak/io.github.crhy.CardsWithCats.desktop flatpak/io.github.crhy.CardsWithCats.metainfo.xml flatpak/io.github.crhy.CardsWithCats.png flatpak/prebuilt/
+      - run: sudo apt-get install -y flatpak-builder appstream
+      - run: appstreamcli validate --strict flatpak/io.github.crhy.CardsWithCats.metainfo.xml
+      # flatpak-builder runs the module build in the sandbox, which needs the
+      # 25.08 runtime/SDK. The ubuntu runners ship flatpak but NOT a Flathub
+      # remote, so the SDK install fails with "No remote refs found for
+      # 'flathub'"; add the remote (user scope, matching the --user builder)
+      # and install the SDK the same way.
+      - run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: flatpak install -y --user --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      # Build, export to a local repo and bundle: the uploaded artifact is an installable .flatpak
+      # (uploading the raw build dir failed on root-owned paths such as var/run/chrony).
+      - run: flatpak-builder --user --disable-rofiles-fuse --force-clean --repo=flatpak-repo flatpak-build flatpak/io.github.crhy.CardsWithCats.yml
+      - run: flatpak build-bundle flatpak-repo CardsWithCats.flatpak io.github.crhy.CardsWithCats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-flatpak-build
+          path: CardsWithCats.flatpak
+          if-no-files-found: error
+
+  web:
+    name: Web build (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-web
+          path: build/web
+          if-no-files-found: error
+
+  ios:
+    name: iOS app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # iOS can only be built on macOS; Xcode lives on GitHub's macOS
+      # runners. No signing identity, so the app is unsigned and zipped.
+      - run: flutter build ios --release --no-codesign
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-runner-app
+          path: Runner.app.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows app (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Windows, like iOS, can only build on its own runner: the toolchain is
+      # the Windows runner's Visual Studio. No signing identity, so the --debug
+      # output is uploaded unsigned, matching the Android/Linux jobs.
+      - run: flutter build windows --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-debug
+          path: build/windows/x64/runner/Debug
+          if-no-files-found: error
+
+  macos:
+    name: macOS app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # macOS, like iOS and Windows, can only be built on its own runner: the
+      # toolchain is the macOS runner's Xcode, so this build cannot be verified
+      # offline on this Linux machine. macos/Runner.xcodeproj signs its Debug
+      # config ad-hoc (CODE_SIGN_IDENTITY = "-") so the build needs no identity,
+      # and with no signing identity the --debug app is uploaded unsigned and zipped.
+      - run: flutter build macos --debug
+      - run: ditto -c -k --keepParent build/macos/build/Debug/Runner.app Runner.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-build
+          path: Runner.app.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [android, flatpak, linux, macos, web, ios, windows]
+    permissions:
+      contents: write
+    steps:
+      # The release job otherwise has no repo files, so check out to get the
+      # scripts/sha256sums.sh helper used by the manifest step below.
+      - uses: actions/checkout@v4
+      # Download every build artifact into one directory; each lands in its
+      # own subdirectory named after the artifact.
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      # Prove the checksum helper before it publishes: the helper's own offline
+      # self-test only ran in ci.yml on push, but this release job is the one
+      # that actually writes and verifies the published SHA256SUMS. Run the
+      # guard here too, immediately before the manifest step, so a regression
+      # in scripts/sha256sums.sh fails the release instead of shipping a
+      # corrupt or incomplete manifest to the GitHub Release.
+      - run: bash scripts/test-sha256sums.sh
+      # Publish a SHA256SUMS manifest with the (unsigned/debug) artifacts so
+      # anyone can verify a download is intact; becomes one of the files: asset.
+      - name: Write SHA256SUMS manifest
+        run: bash scripts/sha256sums.sh dist > dist/SHA256SUMS
+      # Verify the manifest is self-consistent before publishing: a corrupted
+      # or missing artifact makes `sha256sum -c` fail and stops the release.
+      - name: Verify SHA256SUMS manifest
+        run: (cd dist && sha256sum -c SHA256SUMS)
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**

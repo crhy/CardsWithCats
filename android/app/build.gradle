@@ -89,3 +89,24 @@ android {
 flutter {
     source = "../.."
 }
+
+// `flutter build apk --debug` (no --flavor) looks for app-debug.apk under
+// build/app/outputs/flutter-apk/, but the std/fdroid flavors name their APKs
+// app-std-debug.apk and app-fdroid-debug.apk. Mirror the std flavor's APKs to
+// the plain names so the plain flutter command (and CI) works without --flavor.
+tasks.configureEach { t ->
+    if (t.name.startsWith('copyFlutterApksStd')) {
+        def mode = t.name.replace('copyFlutterApksStd', '').toLowerCase()
+        def outDir = project.layout.buildDirectory.dir('outputs/flutter-apk').get().asFile
+        // Declared so the copy task re-runs when the mirror is missing.
+        t.outputs.file(new File(outDir, "app-${mode}.apk"))
+        t.doLast {
+            def pat = java.util.regex.Pattern.compile('^app-std(-.+)?-' + mode + '\\.apk$')
+            outDir.listFiles()?.each { f ->
+                if (pat.matcher(f.name).matches()) {
+                    java.nio.file.Files.copy(f.toPath(), new File(outDir, f.name.replaceFirst('-std', '')).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+    }
+}

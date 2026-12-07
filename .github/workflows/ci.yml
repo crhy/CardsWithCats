@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, 'strata/**']
+  workflow_dispatch:
+
+jobs:
+  flutter:
+    name: Analyze and test (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      # Guard the release checksum helper (scripts/sha256sums.sh) on every
+      # push: its offline self-test needs only coreutils + find, so it lives in
+      # the ubuntu analyze/test job rather than waiting for a v* tag publish.
+      - run: bash scripts/test-sha256sums.sh
+      # Guard the checksum WORKFLOW wiring on every push: release.yml writes
+      # and verifies the published SHA256SUMS, but a regression there (the
+      # self-test guard step missing or moved after the manifest step, an
+      # artifact step losing if-no-files-found, a job dropped from the release
+      # job's needs:) ships a corrupt or incomplete manifest and only the
+      # release-checksum tasks notice. The offline self-test needs only
+      # bash + coreutils + grep, so it joins the checksum guard right after it.
+      - run: bash scripts/test-release-checksum-wiring.sh
+      # Guard the flatpak packaging inputs (app id + desktop/metainfo/png
+      # assets) on every push: scripts/build-flatpak.sh and the manifest must
+      # agree or the bundle only breaks when someone builds it. The offline
+      # self-test needs only coreutils + grep/find, so it joins the checksum
+      # guard in the ubuntu analyze/test job rather than waiting for a run.
+      - run: bash scripts/test-build-flatpak.sh
+      # Guard the standalone Linux-in-SDK build script on every push: no run:
+      # step invokes it, so nothing else keeps its SDK_VERSION default in sync
+      # with the org.freedesktop.Sdk pin the flatpak jobs install, or its
+      # bundle path in sync with the linux jobs' artifact layout. The offline
+      # self-test needs only coreutils + grep/find, so it joins the checksum
+      # and flatpak guards in the ubuntu analyze/test job.
+      - run: bash scripts/test-build-linux-in-sdk.sh
+      # Guard the card-asset generator (scripts/make_transparent_cards.py) on
+      # every push: no run: step invokes it, so nothing keeps its documented
+      # colour/alpha contract (white cards fully transparent, black cards
+      # unchanged) honest; a regression would only show up when a human
+      # notices the rebuilt cards look wrong. The offline self-test needs
+      # python3 + PIL only, so install pillow and join the checksum, flatpak
+      # and SDK guards in the ubuntu analyze/test job.
+      - run: python3 -m pip install --break-system-packages pillow
+      - run: bash scripts/test-make-transparent-cards.sh
+      # Guard the app version across its three hand-written sources on every
+      # push: pubspec.yaml's `version: BASE+BUILD`, the newest <release> in the
+      # flatpak metainfo (what an installed Flatpak reports; appstreamcli
+      # validate never compares versions) and the top CHANGELOG heading GitHub
+      # Pages shows users. A release bump that forgets one of them ships the
+      # wrong version story and no build step notices. The offline self-test
+      # needs only bash + coreutils + grep/sed, so it joins the checksum,
+      # flatpak, SDK and card-asset guards in the ubuntu analyze/test job.
+      - run: bash scripts/test-release-versioning.sh
+
+  android:
+    name: Android APK (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-debug-apk
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+
+  linux:
+    name: Linux bundle (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # flutter build linux needs the GTK toolchain; the ubuntu runner has
+      # clang/cmake/ninja but not the GTK dev headers.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev liblzma-dev
+      - run: flutter pub get
+      - run: flutter build linux --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-linux-debug
+          path: build/linux/x64/debug/bundle
+          if-no-files-found: error
+
+  flatpak:
+    name: Flatpak manifest (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      # The manifest packs a "prebuilt" dir next to it (type: dir source), so
+      # build the Linux bundle first and stage it with the desktop/png/metainfo.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev liblzma-dev
+      - run: flutter pub get
+      - run: flutter build linux --debug
+      - name: Stage flatpak prebuilt dir
+        run: |
+          mkdir -p flatpak/prebuilt
+          cp -a build/linux/x64/debug/bundle/. flatpak/prebuilt/
+          cp flatpak/io.github.crhy.CardsWithCats.desktop flatpak/io.github.crhy.CardsWithCats.metainfo.xml flatpak/io.github.crhy.CardsWithCats.png flatpak/prebuilt/
+      - run: sudo apt-get install -y flatpak-builder appstream
+      - run: appstreamcli validate --strict flatpak/io.github.crhy.CardsWithCats.metainfo.xml
+      # flatpak-builder runs the module build in the sandbox, which needs the
+      # 25.08 runtime/SDK. The ubuntu runners ship flatpak but NOT a Flathub
+      # remote, so the SDK install fails with "No remote refs found for
+      # 'flathub'"; add the remote (user scope, matching the --user builder)
+      # and install the SDK the same way.
+      - run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: flatpak install -y --user --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      # Build, export to a local repo and bundle: the uploaded artifact is an installable .flatpak
+      # (uploading the raw build dir failed on root-owned paths such as var/run/chrony).
+      - run: flatpak-builder --user --disable-rofiles-fuse --force-clean --repo=flatpak-repo flatpak-build flatpak/io.github.crhy.CardsWithCats.yml
+      - run: flatpak build-bundle flatpak-repo CardsWithCats.flatpak io.github.crhy.CardsWithCats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-flatpak
+          path: CardsWithCats.flatpak
+          if-no-files-found: error
+
+  web:
+    name: Web build (ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-web-release
+          path: build/web
+          if-no-files-found: error
+
+  ios:
+    name: iOS app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # iOS can only be built on macOS; Xcode lives on GitHub's macOS
+      # runners. No signing identity, so the app is unsigned and zipped.
+      - run: flutter build ios --release --no-codesign
+      - run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app Runner.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-runner-app
+          path: Runner.app.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows app (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # Windows, like iOS, can only build on its own runner: the toolchain is
+      # the Windows runner's Visual Studio, so this build cannot be verified
+      # offline on this Linux machine. No signing identity, so the --debug
+      # output is uploaded unsigned, matching the Android/Linux jobs.
+      - run: flutter build windows --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-windows-debug
+          path: build/windows/x64/runner/Debug
+          if-no-files-found: error
+
+  macos:
+    name: macOS app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # macOS, like iOS and Windows, can only be built on its own runner: the
+      # toolchain is the macOS runner's Xcode, so this build cannot be verified
+      # offline on this Linux machine. macos/Runner.xcodeproj signs its Debug
+      # config ad-hoc (CODE_SIGN_IDENTITY = "-") so the build needs no identity,
+      # and with no signing identity the --debug app is uploaded unsigned and zipped.
+      - run: flutter build macos --debug
+      - run: app=$(find build/macos/Build/Products -maxdepth 2 -name "*.app" -print -quit); test -n "$app"; ditto -c -k --keepParent "$app" Runner.app.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-with-cats-macos-debug
+          path: Runner.app.zip
+          if-no-files-found: error
