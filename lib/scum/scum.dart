@@ -563,6 +563,17 @@ class ScumRound {
     return order;
   }
 
+  /// The hands still held when the round ended — every not-out player's
+  /// rest-cards, in finishOrder() seat order (best first) — for the
+  /// end-of-round throw-down reveal (issue #23). Pure accessor: it reads the
+  /// game and never changes it, and it has no effect on scoring.
+  List<List<PlayingCard>> remainingHands() {
+    return [
+      for (final p in finishOrder())
+        if (!players[p].isOut) players[p].hand,
+    ];
+  }
+
   List<int> pointsTaken() {
     final points = List.filled(numberOfPlayers, 0);
     for (int position = 0; position < finishOrder().length; position++) {
