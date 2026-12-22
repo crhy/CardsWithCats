@@ -522,7 +522,7 @@ void main() {
       expect(flutter.existsSync(), isTrue, reason: "flutter binary not found");
       final result = Process.runSync(
         flutter.path,
-        ["test", "build/stats-dialog/verify_test.dart"],
+        ["test", "--reporter=expanded", "build/stats-dialog/verify_test.dart"],
         stdoutEncoding: utf8,
         stderrEncoding: utf8,
       );
