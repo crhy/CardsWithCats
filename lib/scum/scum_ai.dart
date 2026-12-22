@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:cards_with_cats/bot_level.dart';
 import 'package:cards_with_cats/cards/card.dart';
 import 'package:cards_with_cats/scum/scum.dart';
 
@@ -180,6 +181,23 @@ double pressureFromAbove(ScumPlayRequest req, Rank rank, int size) {
     }
   }
   return pressure;
+}
+
+/// Like [chooseScumPlay], but sometimes plays at random on easier levels. A cat
+/// that can go out always does, so an easy game still ends.
+List<PlayingCard> chooseScumPlayAtLevel(
+    ScumPlayRequest req, Random rng, BotLevel level) {
+  if (rng.nextDouble() < level.mistakeChance) {
+    final options =
+        legalSetsForHand(req.hand, req.amLeading ? null : req.currentTrick);
+    final canGoOut = options.any((o) => o.length == req.hand.length);
+    if (!canGoOut) {
+      final passes = req.amLeading ? 0 : 1;
+      final pick = rng.nextInt(options.length + passes);
+      return pick == options.length ? [] : options[pick];
+    }
+  }
+  return chooseScumPlay(req, rng);
 }
 
 /// Chooses the next play for an AI cat. Returns the cards to play, or an empty

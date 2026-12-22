@@ -4,7 +4,7 @@
   <name>Cards With Cats</name>
   <summary>Play four classic card games against clever cats</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>BSD-3-Clause</project_license>
+  <project_license>GPL-3.0-only</project_license>
   <description>
     <p>Play Hearts, Spades, Oh Hell, and four-player Scum against three
     computer-controlled cats. Each mode includes configurable rules, responsive

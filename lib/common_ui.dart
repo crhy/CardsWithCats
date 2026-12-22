@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'package:cards_with_cats/bot_level.dart';
 import 'cards/card.dart';
 import 'cards/trick.dart';
 import 'common.dart';
@@ -836,6 +837,33 @@ class GameTypeDropdown extends StatelessWidget {
         // DropdownMenuItem(value: GameType.bridge, child: Text('Bridge', style: textStyle)),
       ],
       onChanged: onChanged,
+    );
+  }
+}
+
+class BotLevelDropdown extends StatelessWidget {
+  final BotLevel level;
+  final void Function(BotLevel) onChanged;
+  final TextStyle textStyle;
+
+  const BotLevelDropdown({
+    super.key,
+    required this.level,
+    required this.onChanged,
+    required this.textStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButton<BotLevel>(
+      value: level,
+      items: [
+        for (final option in BotLevel.values)
+          DropdownMenuItem(value: option, child: Text(option.label, style: textStyle)),
+      ],
+      onChanged: (option) {
+        if (option != null) onChanged(option);
+      },
     );
   }
 }

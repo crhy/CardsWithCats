@@ -5,7 +5,6 @@ import "package:cards_with_cats/hearts/hearts_stats.dart";
 import "package:cards_with_cats/ohhell/ohhell_stats.dart";
 import "package:cards_with_cats/spades/spades_stats.dart";
 import "package:cards_with_cats/stats/stats_json.dart";
-import "package:cards_with_cats/stats/stats_store.dart";
 
 HeartsStats populatedHearts() => HeartsStats(
       numMatches: 7,

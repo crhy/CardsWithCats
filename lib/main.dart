@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'bot_level.dart';
 import 'bridge/bridge.dart';
 import 'bridge_ui.dart';
 import 'common.dart';
@@ -109,6 +110,7 @@ class _MyHomePageState extends State<MyHomePage> {
   bool useTintedTrumpCards = false;
   bool useTintedHeartsPointCards = false;
   bool useTintedHeartsReceivedCards = false;
+  BotLevel botLevel = BotLevel.defaultLevel;
 
   @override
   void initState() {
@@ -141,6 +143,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
       soundPlayer.enabled = preferences.getBool("soundEnabled") ?? true;
       soundPlayer.volume = preferences.getDouble("soundVolume") ?? 1.0;
+      botLevel = BotLevel.fromName(preferences.getString("botLevel"));
       useTintedTrumpCards = preferences.getBool("tintedTrumpCards") ?? true;
       useTintedHeartsPointCards = preferences.getBool("tintedHeartsPointCards") ?? true;
       useTintedHeartsReceivedCards = preferences.getBool("tintedHeartsReceivedCards") ?? true;
@@ -221,6 +224,13 @@ class _MyHomePageState extends State<MyHomePage> {
       soundPlayer.volume = volume;
     });
     preferences.setDouble("soundVolume", volume);
+  }
+
+  void setBotLevel(BotLevel level) {
+    setState(() {
+      botLevel = level;
+    });
+    preferences.setString("botLevel", level.name);
   }
 
   void setTintedTrumpCardsEnabled(bool enabled) {
@@ -964,6 +974,7 @@ class _MyHomePageState extends State<MyHomePage> {
           ...aiIndices.map((i) => AiPlayerImage(layout: layout, playerIndex: i, catImageIndex: catIndices[i])),
           if (matchType == GameType.hearts)
             HeartsMatchDisplay(
+              botLevel: botLevel,
               initialMatchFn: _initialHeartsMatch,
               createMatchFn: _createHeartsMatch,
               saveMatchFn: _saveHeartsMatch,
@@ -978,6 +989,7 @@ class _MyHomePageState extends State<MyHomePage> {
             ),
           if (matchType == GameType.spades)
             SpadesMatchDisplay(
+              botLevel: botLevel,
               initialMatchFn: _initialSpadesMatch,
               createMatchFn: _createSpadesMatch,
               saveMatchFn: _saveSpadesMatch,
@@ -991,6 +1003,7 @@ class _MyHomePageState extends State<MyHomePage> {
             ),
           if (matchType == GameType.ohHell)
             OhHellMatchDisplay(
+              botLevel: botLevel,
               initialMatchFn: _initialOhHellMatch,
               createMatchFn: _createOhHellMatch,
               saveMatchFn: _saveOhHellMatch,
@@ -1017,6 +1030,7 @@ class _MyHomePageState extends State<MyHomePage> {
             ),
           if (matchType == GameType.scum)
             ScumMatchDisplay(
+              botLevel: botLevel,
               initialMatchFn: _initialScumMatch,
               createMatchFn: _createScumMatch,
               saveMatchFn: _saveScumMatch,
@@ -1030,6 +1044,8 @@ class _MyHomePageState extends State<MyHomePage> {
           if (dialogMode == DialogMode.preferences) _preferencesDialog(context, layout),
           if (dialogMode == DialogMode.startMatch) NewGameDialog(
               gameType: matchType,
+              botLevel: botLevel,
+              onBotLevelChanged: setBotLevel,
               newGameFn: startNewMatch,
               cancelFn: () {setState(() {dialogMode = DialogMode.mainMenu;});},
               layout: layout),
@@ -1060,12 +1076,16 @@ class NewGameDialog extends StatefulWidget {
   const NewGameDialog({
     super.key,
     required this.gameType,
+    required this.botLevel,
+    required this.onBotLevelChanged,
     required this.newGameFn,
     required this.cancelFn,
     required this.layout,
   });
 
   final GameType? gameType;
+  final BotLevel botLevel;
+  final void Function(BotLevel) onBotLevelChanged;
   final Function(GameType) newGameFn;
   final Function() cancelFn;
   final Layout layout;
@@ -1119,6 +1139,16 @@ class _NewGameDialogState extends State<NewGameDialog> {
                               )]),
 
                             ]),
+                            TableRow(children: [Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Padding(padding: EdgeInsets.only(right: 5), child: Text("Cats: ", style: labelStyle)),
+                                BotLevelDropdown(
+                                  level: widget.botLevel,
+                                  onChanged: widget.onBotLevelChanged,
+                                  textStyle: menuItemStyle,
+                                ),
+                              ])]),
                             TableRow(children: [Row(children: [
                               _paddingAll(20, ElevatedButton(
                                   onPressed: () => widget.newGameFn(selectedGameType),

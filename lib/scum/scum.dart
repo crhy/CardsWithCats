@@ -175,8 +175,9 @@ bool isValidPlay(
   if (selected.isEmpty || selected.length > 4) return false;
   final rank = selected[0].rank;
   if (selected.any((c) => c.rank != rank)) return false;
-  final countOfRank = hand.where((c) => c.rank == rank).length;
-  if (selected.length > countOfRank) return false;
+  // The player must actually hold the cards they play. Without this a peer
+  // could "play" cards it does not own and silently desync the hand.
+  if (!selected.every((c) => hand.contains(c))) return false;
   final unique = Set.of(selected);
   if (unique.length != selected.length) return false;
   final best = currentTrick?.bestAction;
@@ -216,6 +217,10 @@ class ScumRound {
   late List<List<PlayingCard>> tradeSelections;
 
   late ScumTrick currentTrick;
+
+  /// The trick that just ended, for showing how it was won. Display only: not
+  /// saved, and null at the start of a round.
+  ScumTrick? lastTrick;
   List<int> initialScores = [];
 
   int _nextFinishPosition = 0;
@@ -544,6 +549,7 @@ class ScumRound {
       }
       leader = next;
     }
+    lastTrick = currentTrick;
     currentTrick = ScumTrick(leader);
   }
 

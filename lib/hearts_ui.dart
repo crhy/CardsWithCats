@@ -7,6 +7,7 @@ import 'package:cards_with_cats/stats/stats_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:cards_with_cats/bot_level.dart';
 import 'common_ui.dart';
 import 'cards/card.dart';
 import 'cards/rollout.dart';
@@ -27,12 +28,19 @@ PlayingCard computeCard(final CardToPlayRequest req) {
   return result.bestCard;
 }
 
+/// Ruthless cats go after player 0, the human (see tool/ruthless_bench.dart).
+PlayingCard computeRuthlessCard(final CardToPlayRequest req) {
+  final mcParams = MonteCarloParams(maxRounds: 100, rolloutsPerRound: 8, maxTimeMillis: 2500);
+  return chooseCardMonteCarlo(req, mcParams, chooseCardAvoidingPoints, Random(), targetPlayer: 0).bestCard;
+}
+
 class HeartsMatchDisplay extends StatefulWidget {
   final HeartsMatch Function() initialMatchFn;
   final HeartsMatch Function() createMatchFn;
   final void Function(HeartsMatch?) saveMatchFn;
   final void Function() mainMenuFn;
   final bool dialogVisible;
+  final BotLevel botLevel;
   final List<int> catImageIndices;
   final Stream matchUpdateStream;
   final SoundEffectPlayer soundPlayer;
@@ -47,6 +55,7 @@ class HeartsMatchDisplay extends StatefulWidget {
     required this.saveMatchFn,
     required this.mainMenuFn,
     required this.dialogVisible,
+    this.botLevel = BotLevel.hard,
     required this.catImageIndices,
     required this.matchUpdateStream,
     required this.soundPlayer,
@@ -125,7 +134,10 @@ class _HeartsMatchState extends State<HeartsMatchDisplay> {
     // several hundred milliseconds in debug mode, but not in release mode.
     final t1 = DateTime.now().millisecondsSinceEpoch;
     try {
-      final card = await compute(computeCard, CardToPlayRequest.fromRound(round));
+      final request = CardToPlayRequest.fromRound(round);
+      final card = rng.nextDouble() < widget.botLevel.mistakeChance
+          ? chooseCardRandom(request, rng)
+          : await compute(widget.botLevel == BotLevel.ruthless ? computeRuthlessCard : computeCard, request);
       final elapsed = DateTime.now().millisecondsSinceEpoch - t1;
       final delayMillis = max(0, minDelayMillis - elapsed);
       printd("Delaying for $delayMillis ms");

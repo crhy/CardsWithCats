@@ -353,9 +353,12 @@ List<PlayingCard> cardsToConsiderPlaying(CardToPlayRequest req, Random rng) {
   return result;
 }
 
+/// Picks the card with the best average result over simulated deals of the
+/// hidden cards. With [targetPlayer], hurting that player counts as much as
+/// helping yourself.
 MonteCarloResult chooseCardMonteCarlo(
     CardToPlayRequest cardReq, MonteCarloParams mcParams, ChooseCardFn rolloutChooseFn, Random rng,
-    {int Function()? timeFn}) {
+    {int Function()? timeFn, int? targetPlayer}) {
   timeFn ??= () => DateTime.now().millisecondsSinceEpoch;
   final startTime = timeFn();
   final legalPlays = cardsToConsiderPlaying(cardReq, rng);
@@ -396,6 +399,9 @@ MonteCarloResult chooseCardMonteCarlo(
         final scoresAfterRound = List.generate(
             pointsForRound.length, (p) => pointsForRound[p] + cardReq.scoresBeforeRound[p]);
         playEquities[ci] += matchEquityForScores(scoresAfterRound, cardReq.rules.pointLimit, pnum);
+        if (targetPlayer != null) {
+          playEquities[ci] -= matchEquityForScores(scoresAfterRound, cardReq.rules.pointLimit, targetPlayer);
+        }
         numRollouts += 1;
         numRolloutCardsPlayed += cardsPerRollout;
       }

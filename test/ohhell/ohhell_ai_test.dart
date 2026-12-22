@@ -180,11 +180,11 @@ void main() {
           lessThan(matchEquityForScores([10, 20, 30, 40], 2, rules)));
     });
 
-    test("rules are ignored by the shipped equity, scores all zero divides to NaN", () {
+    test("rules are ignored by the shipped equity, an all-zero table is an even match", () {
       final otherRules = OhHellRuleSet(numPlayers: 4, pointsForSuccessfulBid: 99);
       expect(matchEquityForScores([10, 20, 30, 40], 1, otherRules),
           matchEquityForScores([10, 20, 30, 40], 1, rules));
-      expect(matchEquityForScores([0, 0, 0, 0], 0, rules).isNaN, true);
+      expect(matchEquityForScores([0, 0, 0, 0], 0, rules), 0.25);
     });
   });
 }

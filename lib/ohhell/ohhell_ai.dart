@@ -192,6 +192,7 @@ int chooseBid(BidRequest req, Random rng) {
 double matchEquityForScores(List<int> scores, int playerIndex, OhHellRuleSet rules) {
   // TODO
   int totalScores = scores.reduce((a, b) => a + b);
+  if (totalScores == 0) return 1.0 / scores.length; // Nobody has scored: an even match, not 0/0.
   return (1.0 * scores[playerIndex]) / totalScores;
 }
 
@@ -282,9 +283,12 @@ OhHellRound? possibleRound(CardToPlayRequest cardReq, CardDistributionRequest di
     ;
 }
 
+/// Picks the card with the best average result over simulated deals of the
+/// hidden cards. With [targetPlayer], hurting that player counts as much as
+/// helping yourself.
 MonteCarloResult chooseCardMonteCarlo(
     CardToPlayRequest cardReq, MonteCarloParams mcParams, ChooseCardFn rolloutChooseFn, Random rng,
-    {int Function()? timeFn}) {
+    {int Function()? timeFn, int? targetPlayer}) {
   timeFn ??= () => DateTime.now().millisecondsSinceEpoch;
   final startTime = timeFn();
   final legalPlays = cardsToConsiderPlaying(cardReq, rng);
@@ -325,6 +329,9 @@ MonteCarloResult chooseCardMonteCarlo(
         final scoresAfterRound = List.generate(
             pointsForRound.length, (p) => pointsForRound[p].totalRoundPoints + cardReq.scoresBeforeRound[p]);
         playEquities[ci] += matchEquityForScores(scoresAfterRound, pnum, cardReq.rules);
+        if (targetPlayer != null) {
+          playEquities[ci] -= matchEquityForScores(scoresAfterRound, targetPlayer, cardReq.rules);
+        }
         numRollouts += 1;
         numRolloutCardsPlayed += cardsPerRollout;
       }

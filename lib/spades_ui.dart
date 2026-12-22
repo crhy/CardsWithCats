@@ -8,6 +8,7 @@ import 'package:cards_with_cats/stats/stats_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:cards_with_cats/bot_level.dart';
 import 'common_ui.dart';
 import 'cards/card.dart';
 import 'cards/rollout.dart';
@@ -27,12 +28,20 @@ PlayingCard computeCard(final CardToPlayRequest req) {
   return result.bestCard;
 }
 
+/// Ruthless cats simulate sensible partners and opponents instead of random ones
+/// (see tool/ruthless_bench.dart).
+PlayingCard computeRuthlessCard(final CardToPlayRequest req) {
+  final mcParams = MonteCarloParams(maxRounds: 150, rolloutsPerRound: 6, maxTimeMillis: 2500);
+  return chooseCardMonteCarlo(req, mcParams, chooseCardToMakeBids, Random()).bestCard;
+}
+
 class SpadesMatchDisplay extends StatefulWidget {
   final SpadesMatch Function() initialMatchFn;
   final SpadesMatch Function() createMatchFn;
   final void Function(SpadesMatch?) saveMatchFn;
   final void Function() mainMenuFn;
   final bool dialogVisible;
+  final BotLevel botLevel;
   final List<int> catImageIndices;
   final bool tintTrumpCards;
   final Stream matchUpdateStream;
@@ -46,6 +55,7 @@ class SpadesMatchDisplay extends StatefulWidget {
     required this.saveMatchFn,
     required this.mainMenuFn,
     required this.dialogVisible,
+    this.botLevel = BotLevel.hard,
     required this.catImageIndices,
     required this.tintTrumpCards,
     required this.matchUpdateStream,
@@ -182,7 +192,10 @@ class _SpadesMatchState extends State<SpadesMatchDisplay> {
     final t1 = DateTime.now().millisecondsSinceEpoch;
     try {
       printd("Starting isolate");
-      final card = await compute(computeCard, CardToPlayRequest.fromRound(round));
+      final request = CardToPlayRequest.fromRound(round);
+      final card = rng.nextDouble() < widget.botLevel.mistakeChance
+          ? chooseCardRandom(request, rng)
+          : await compute(widget.botLevel == BotLevel.ruthless ? computeRuthlessCard : computeCard, request);
       final elapsed = DateTime.now().millisecondsSinceEpoch - t1;
       final delayMillis = max(0, minDelayMillis - elapsed);
       printd("Delaying for $delayMillis ms");

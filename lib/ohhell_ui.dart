@@ -7,6 +7,7 @@ import 'package:cards_with_cats/stats/stats_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:cards_with_cats/bot_level.dart';
 import 'common_ui.dart';
 import 'cards/card.dart';
 import 'cards/rollout.dart';
@@ -27,12 +28,19 @@ PlayingCard computeCard(final CardToPlayRequest req) {
   return result.bestCard;
 }
 
+/// Ruthless cats go after player 0, the human (see tool/ruthless_bench.dart).
+PlayingCard computeRuthlessCard(final CardToPlayRequest req) {
+  final mcParams = MonteCarloParams(maxRounds: 100, rolloutsPerRound: 8, maxTimeMillis: 2500);
+  return chooseCardMonteCarlo(req, mcParams, chooseCardRandom, Random(), targetPlayer: 0).bestCard;
+}
+
 class OhHellMatchDisplay extends StatefulWidget {
   final OhHellMatch Function() initialMatchFn;
   final OhHellMatch Function() createMatchFn;
   final void Function(OhHellMatch?) saveMatchFn;
   final void Function() mainMenuFn;
   final bool dialogVisible;
+  final BotLevel botLevel;
   final List<int> catImageIndices;
   final bool tintTrumpCards;
   final Stream matchUpdateStream;
@@ -46,6 +54,7 @@ class OhHellMatchDisplay extends StatefulWidget {
     required this.saveMatchFn,
     required this.mainMenuFn,
     required this.dialogVisible,
+    this.botLevel = BotLevel.hard,
     required this.catImageIndices,
     required this.tintTrumpCards,
     required this.matchUpdateStream,
@@ -185,7 +194,10 @@ class OhHellMatchState extends State<OhHellMatchDisplay> {
     final t1 = DateTime.now().millisecondsSinceEpoch;
     try {
       printd("Starting isolate");
-      final card = await compute(computeCard, CardToPlayRequest.fromRound(round));
+      final request = CardToPlayRequest.fromRound(round);
+      final card = rng.nextDouble() < widget.botLevel.mistakeChance
+          ? chooseCardRandom(request, rng)
+          : await compute(widget.botLevel == BotLevel.ruthless ? computeRuthlessCard : computeCard, request);
       final elapsed = DateTime.now().millisecondsSinceEpoch - t1;
       final delayMillis = max(0, minDelayMillis - elapsed);
       printd("Delaying for $delayMillis ms");

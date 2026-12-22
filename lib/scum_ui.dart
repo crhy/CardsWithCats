@@ -4,8 +4,11 @@ import 'dart:math';
 import 'package:cards_with_cats/cards/card.dart';
 import 'package:cards_with_cats/common_ui.dart';
 import 'package:cards_with_cats/scum/scum.dart';
+import 'package:cards_with_cats/bot_level.dart';
 import 'package:cards_with_cats/scum/scum_ai.dart';
+import 'package:cards_with_cats/scum/scum_ruthless.dart';
 import 'package:cards_with_cats/soundeffects.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 const dialogBackgroundColor = Color(0xF5F4F1E9);
@@ -35,6 +38,7 @@ class ScumMatchDisplay extends StatefulWidget {
   final void Function(ScumMatch?) saveMatchFn;
   final void Function() mainMenuFn;
   final bool dialogVisible;
+  final BotLevel botLevel;
   final List<int> catImageIndices;
   final Stream matchUpdateStream;
   final SoundEffectPlayer soundPlayer;
@@ -46,6 +50,7 @@ class ScumMatchDisplay extends StatefulWidget {
     required this.saveMatchFn,
     required this.mainMenuFn,
     required this.dialogVisible,
+    this.botLevel = BotLevel.hard,
     required this.catImageIndices,
     required this.matchUpdateStream,
     required this.soundPlayer,
@@ -226,6 +231,24 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
           continue;
         }
       }
+      List<PlayingCard>? ruthlessCards;
+      if (playerIndex != 0 && widget.botLevel == BotLevel.ruthless) {
+        final turnRound = round;
+        final turnCards = round.players[playerIndex].hand.length;
+        try {
+          ruthlessCards = await compute(computeRuthlessPlay, ScumSearchRequest.fromRound(round, playerIndex));
+        } catch (e) {
+          print("ScumUI: ruthless search failed ($e); playing the standard way");
+        }
+        // The watchdog or a new match may have moved the game on meanwhile.
+        if (!mounted ||
+            !processingAi ||
+            !identical(turnRound, round) ||
+            round.currentPlayerIndex() != playerIndex ||
+            round.players[playerIndex].hand.length != turnCards) {
+          continue;
+        }
+      }
       List<PlayingCard> played = const [];
       setState(() {
         try {
@@ -233,7 +256,7 @@ class _ScumMatchState extends State<ScumMatchDisplay> {
             round.pass();
           } else {
             final req = ScumPlayRequest.fromRound(round, playerIndex);
-            var cards = chooseScumPlay(req, Random());
+            var cards = ruthlessCards ?? chooseScumPlayAtLevel(req, Random(), widget.botLevel);
             if (cards.isNotEmpty &&
                 !isValidPlay(round.players[playerIndex].hand, cards,
                     round.currentTrick)) {

@@ -21,6 +21,8 @@ Matches are saved automatically. Optional rule variants, card highlighting,
 sound controls, and statistics are available from the menu. The interface is
 responsive from phone screens to desktop Flatpak windows.
 
+The cats play at four levels: **Easy**, **Medium**, **Hard** and **Ruthless**. No level sees hidden cards.
+
 ## Install
 
 Download the latest files from the
@@ -58,6 +60,14 @@ produces `build/CardsWithCats.flatpak`:
 Set `FLUTTER_SDK` if Flutter is not installed at `~/development/flutter`.
 See [CHANGELOG.md](CHANGELOG.md) for release history.
 
+## Suggested next steps
+
+- Sign the release builds: the Android APK in CI is a debug build, and iOS needs an Apple developer account (#20).
+- Move the shared card engine into one package used by this app and
+  [Scum With Friends](https://github.com/crhy/ScumWithFriends); today the files are copies.
+- Replace `package:flutter/material.dart` with `material_ui` once the packages used here support it (Flutter 3.47+ warns).
+- Finish Bridge, which is implemented but hidden from the menu.
+
 ## Credits
 
 Scum, and the 0.x releases, by [rhY](https://github.com/crhy). Cards With Cats is based on the
@@ -70,4 +80,5 @@ original project by [Brian Nenninger](https://github.com/dozingcat/CardsWithCats
   [Total Nonsense](https://totalnonsense.com/open-source-vector-playing-cards/)
 
 Scum rules were adapted from Bruce Gourley's party rules. The project is
-licensed under the BSD 3-Clause License.
+licensed under the GNU General Public License, version 3 (see [LICENSE](LICENSE)),
+the license of the original Cards With Cats. Card and other artwork keep the licenses listed above.

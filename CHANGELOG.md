@@ -2,6 +2,19 @@
 
 All notable changes to the Scum game mode of Cards With Cats.
 
+## Unreleased
+
+- **Four levels for the cats (#11)**: Easy, Medium (the new default), Hard (how they always played) and Ruthless, chosen
+  under New Match. Ruthless Scum cats count every card and simulate the round; in Hearts and Oh Hell they gang up on
+  you; in Spades they simulate sensible partners. They never see hidden cards. `tool/scum_level_bench.dart` and
+  `tool/ruthless_bench.dart` measure each level.
+- **A cat's ace stays visible** (#22), and stuck players throw their remaining cards down at the end of a round (#23).
+- **The final total no longer counts the last round twice** (#21).
+- New matches start with Scum selected (#24).
+- The README and app metadata state the real license, GPLv3 (#25).
+- Oh Hell cats could pick a card at random when every score was zero.
+- Builds for Windows, macOS, iOS (unsigned) and the web in CI, with checksummed release artifacts.
+
 ## 0.4.2
 
 Gameplay, layout and bot fixes from the 0.4.1 playtest.
